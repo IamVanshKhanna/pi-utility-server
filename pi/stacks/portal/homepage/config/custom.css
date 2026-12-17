@@ -1,0 +1,23 @@
+/* AutoBot wallpaper — dark navy grid with soft cyan/green glow.
+   Tailnet-only dashboard; no external image or network request. */
+body {
+  background-color: #0b1220 !important;
+  background-image:
+    radial-gradient(circle at 14% 18%, rgba(56, 189, 248, 0.20), transparent 42%),
+    radial-gradient(circle at 86% 8%, rgba(16, 185, 129, 0.16), transparent 38%),
+    radial-gradient(circle at 50% 100%, rgba(99, 102, 241, 0.12), transparent 55%),
+    linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+    linear-gradient(160deg, #0b1220 0%, #0f172a 55%, #111827 100%) !important;
+  background-size: auto, auto, auto, 38px 38px, 38px 38px, cover !important;
+  background-attachment: fixed !important;
+}
+
+/* Legibility over the wallpaper */
+.service-card, .widget-container {
+  background: rgba(15, 23, 42, 0.62) !important;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  backdrop-filter: blur(4px);
+}
+.service-title-text { letter-spacing: 0.02em; }

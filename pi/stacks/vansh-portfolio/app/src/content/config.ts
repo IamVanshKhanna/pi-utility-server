@@ -1,10 +1,20 @@
 import { defineCollection, z } from "astro:content";
 
-// Public-safe daily job-search summary. Only PUBLIC-SAFE content per
-// vansh-talent-ops SYSTEM-PROMPT.md section 7 belongs here - no applications,
-// contact details, visa status, salary negotiation, or review notes.
-// Count fields are aggregate numbers only (how many, not which/where) -
-// safe to publish, sourced from publisher.py's allowlist.
+// Long-form notes: case studies, postmortems and decisions from a one-Pi homelab.
+// Public-safe by construction: no credentials, tokens, private job data or
+// internal-only addresses are published here.
+const writing = defineCollection({
+  type: "content",
+  schema: z.object({
+    title: z.string(),
+    date: z.string(),
+    description: z.string(),
+    tags: z.array(z.string()).default([]),
+  }),
+});
+
+// Kept as an archive. Public-safe daily aggregates from the private
+// vansh-talent-ops repo; only counts and summaries, no application data.
 const jobSearch = defineCollection({
   type: "content",
   schema: z.object({
@@ -17,4 +27,4 @@ const jobSearch = defineCollection({
   }),
 });
 
-export const collections = { "job-search": jobSearch };
+export const collections = { writing, "job-search": jobSearch };

@@ -1,0 +1,30 @@
+---
+- Connect (home or away):
+    - Dashboard:
+        - abbr: H
+          href: https://autobot-1.taila24d04.ts.net/
+    - Git:
+        - abbr: G
+          href: https://autobot-1.taila24d04.ts.net:8443/
+    - Monitor:
+        - abbr: M
+          href: https://autobot-1.taila24d04.ts.net:8444/
+    - Files:
+        - abbr: F
+          href: https://autobot-1.taila24d04.ts.net:8450/
+    - Vault:
+        - abbr: V
+          href: https://autobot-1.taila24d04.ts.net:8452/
+    - Sync:
+        - abbr: S
+          href: https://autobot-1.taila24d04.ts.net:8453/
+    - Writing:
+        - abbr: W
+          href: https://autobot-1.taila24d04.ts.net:8447/
+- Tailscale:
+    - Admin console:
+        - abbr: TS
+          href: https://login.tailscale.com/admin/machines
+    - Reference:
+        - abbr: GH
+          href: https://github.com/gethomepage/homepage

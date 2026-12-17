@@ -59,13 +59,13 @@ echo "VAULTWARDEN_ADMIN_TOKEN rotated on $(hostname) at $(date -Is)"
 if command -v docker >/dev/null 2>&1 && \
    docker ps --format '{{.Names}}' | grep -qx "$VAULTWARDEN_CONTAINER"; then
   if (cd "$COMPOSE_DIR" && docker compose --env-file "$ENV_FILE" up -d --force-recreate "$VAULTWARDEN_CONTAINER"); then
-    send_telegram "🔑 <b>Secrets rotated</b> on $(hostname) at $(date '+%Y-%m-%d %H:%M:%S'). New VAULTWARDEN_ADMIN_TOKEN: <code>${NEW_TOKEN}</code>"
+    send_telegram "🔑 <b>Secrets rotated</b> on $(hostname) at $(date '+%Y-%m-%d %H:%M:%S'). New value stored in the env file (not transmitted here)."
   else
     echo "WARNING: vaultwarden restart failed - token rotated but not yet active" >&2
-    send_telegram "⚠️ <b>Secrets rotated</b> on $(hostname) but vaultwarden restart FAILED. New VAULTWARDEN_ADMIN_TOKEN: <code>${NEW_TOKEN}</code>"
+    send_telegram "⚠️ <b>Secrets rotated</b> on $(hostname) but vaultwarden restart FAILED. New value stored in the env file (not transmitted here)."
     exit 0
   fi
 else
   echo "WARNING: vaultwarden container not running - token rotated for next start" >&2
-  send_telegram "🔑 <b>Secrets rotated</b> on $(hostname) at $(date '+%Y-%m-%d %H:%M:%S'). New VAULTWARDEN_ADMIN_TOKEN: <code>${NEW_TOKEN}</code>"
+  send_telegram "🔑 <b>Secrets rotated</b> on $(hostname) at $(date '+%Y-%m-%d %H:%M:%S'). New value stored in the env file (not transmitted here)."
 fi

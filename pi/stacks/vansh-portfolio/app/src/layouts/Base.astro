@@ -6,7 +6,7 @@ interface Props {
   description?: string;
 }
 
-const { title, description = 'Vansh Khanna — job search tracker. Public-safe daily summaries, published from vansh-talent-ops.' } = Astro.props;
+const { title, description = 'Short, honest notes on building, breaking and simplifying a self-hosted homelab.' } = Astro.props;
 
 const THEMES = [
   { id: "teal", label: "Teal / Violet", swatch: "#0d9488" },
@@ -50,7 +50,7 @@ const THEMES = [
     <nav class="border-b border-surface-light bg-surface/80 backdrop-blur-sm sticky top-0 z-50">
       <div class="max-w-[1800px] mx-auto px-8 py-3 flex items-center justify-between">
         <a href="/" class="font-display text-lg font-bold text-brand-dark hover:text-brand transition-colors">
-          Vansh Khanna &mdash; Job Search
+          Vansh Khanna &mdash; Writing
         </a>
         <div class="flex items-center gap-4 text-sm">
           <button

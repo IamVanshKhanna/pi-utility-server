@@ -1,0 +1,116 @@
+---
+- Control:
+    - SSH / Web Terminal:
+        icon: mdi-console-network-outline
+        href: https://autobot-1.taila24d04.ts.net:8451/
+        description: ttyd shell on AutoBot (basic auth)
+    - Tailscale Admin:
+        icon: si-tailscale
+        href: https://login.tailscale.com/admin/machines
+        description: Tailnet devices and ACLs
+    - Pi-hole:
+        icon: si-pihole
+        href: https://autobot-1.taila24d04.ts.net:8448/admin/
+        description: DNS and ad blocking
+        widget:
+          type: pihole
+          version: 6
+          url: http://host.docker.internal:8053
+          key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
+    - Headscale API:
+        icon: mdi-server-network
+        href: https://autobot-1.taila24d04.ts.net:8449/
+        description: Legacy control plane (retire)
+    - Samba Share:
+        icon: si-samba
+        href: smb://autobot-1/samba
+        description: NAS root share (home LAN)
+- Applications:
+    - Gitea:
+        icon: si-gitea
+        href: https://autobot-1.taila24d04.ts.net:8443/
+        description: Git and CI
+        server: my-docker
+        container: gitea
+    - Uptime Kuma:
+        icon: si-uptimekuma
+        href: https://autobot-1.taila24d04.ts.net:8444/
+        description: Uptime monitoring
+        server: my-docker
+        container: uptime-kuma
+    - Beszel:
+        icon: mdi-gauge
+        href: https://autobot-1.taila24d04.ts.net:8445/
+        description: System metrics
+        server: my-docker
+        container: beszel
+    - Portfolio v2:
+        icon: mdi-account-circle
+        href: https://autobot-1.taila24d04.ts.net:8446/
+        description: Current portfolio
+        server: my-docker
+        container: portfolio
+    - Writing / Blog:
+        icon: mdi-pencil-outline
+        href: https://autobot-1.taila24d04.ts.net:8447/
+        description: Notes, case studies and postmortems
+        server: my-docker
+        container: vansh-portfolio
+    - Syncthing:
+        icon: si-syncthing
+        href: https://autobot-1.taila24d04.ts.net:8453/
+        description: File sync — running
+        server: my-docker
+        container: syncthing
+    - Vaultwarden:
+        icon: mdi-shield-lock
+        href: https://autobot-1.taila24d04.ts.net:8452/
+        description: Password vault — running
+        server: my-docker
+        container: vaultwarden
+- Monitoring:
+    - Beszel Agent:
+        icon: mdi-speedometer
+        href: https://autobot-1.taila24d04.ts.net:8445/
+        description: Host metrics agent
+        server: my-docker
+        container: beszel-agent
+    - Pi-hole DNS:
+        icon: si-pihole
+        href: https://autobot-1.taila24d04.ts.net:8448/admin/
+        description: Filtering DNS (host network)
+        server: my-docker
+        container: pihole
+    - Unbound DNS:
+        icon: mdi-dns
+        description: Recursive resolver (internal)
+        server: my-docker
+        container: unbound
+- Files & Storage:
+    - Filebrowser:
+        icon: mdi-folder-network-outline
+        href: https://autobot-1.taila24d04.ts.net:8450/
+        description: Browse /mnt/nas (read-only)
+        server: my-docker
+        container: portal-filebrowser
+    - Samba:
+        icon: si-samba
+        href: smb://autobot-1/samba
+        description: SMB share
+        server: my-docker
+        container: samba
+- Automation:
+    - Tinybot:
+        icon: mdi-robot-outline
+        href: https://web.telegram.org/
+        description: Telegram bot (owner chat only)
+    - Honeygain:
+        icon: mdi-cash-network
+        href: https://dashboard.honeygain.com/
+        description: Passive bandwidth — running (no local UI)
+        server: my-docker
+        container: honeygain
+    - Homepage Docs:
+        icon: mdi-cog
+        href: https://github.com/gethomepage/homepage
+        description: Dashboard documentation

@@ -1,0 +1,28 @@
+# STACK: BANDWIDTH
+# Services: Honeygain (EarnApp removed 2026-08-21 — running on Mac instead)
+# Passive bandwidth sharing — isolated from other Pi services
+# Earnings: https://dashboard.honeygain.com
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  honeygain_data:
+
+services:
+
+  honeygain:
+    image: honeygain/honeygain
+    container_name: honeygain
+    restart: "no"
+    command: -tou-accept -email ${HG_EMAIL} -pass ${HG_PASSWORD} -device autobot-pi
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    volumes:
+      - honeygain_data:/var/lib/honeygain
+    networks:
+      - proxy

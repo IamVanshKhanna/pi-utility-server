@@ -126,6 +126,9 @@ done
 # 2) Live secrets env (encrypted by restic, needed for restore)
 [[ -f "$ENV_FILE" ]] && BACKUP_PATHS+=("$ENV_FILE")
 
+# 2b) Home-dir code (tinybot etc.) - added 17 Dec after tinybot loss
+[[ -e "/home/vansh/raspi-devops-homelab" ]] && BACKUP_PATHS+=("/home/vansh/raspi-devops-homelab")
+
 # 3) Docker named volumes. Volume data lives under /var/lib/docker/volumes
 #    (root-owned, mode 700) so we cannot read it directly. Stream each
 #    volume through a throwaway alpine container as a tar pipe straight
