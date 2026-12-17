@@ -2,20 +2,23 @@
 import Base from '../layouts/Base.astro';
 
 const services = [
-  { name: 'Vaultwarden', desc: 'Password vault', port: ':8081' },
-  { name: 'Gitea', desc: 'Self-hosted git + CI', port: ':8087' },
-  { name: 'Headscale', desc: 'Self-hosted mesh control plane', port: ':8086' },
-  { name: 'Pi-hole', desc: 'DNS ad-blocking', port: ':8053' },
-  { name: 'Samba', desc: 'Centralized file storage', port: ':445' },
-  { name: 'Syncthing', desc: 'Multi-device sync', port: ':22000' },
-  { name: 'Uptime Kuma', desc: 'Service monitoring', port: ':8082' },
-  { name: 'Netdata', desc: 'Real-time metrics', port: ':19999' },
-  { name: 'Portfolio (Astro)', desc: 'This site', port: ':8090' },
+  { name: 'Dashboard', desc: 'One URL, home or away', port: ':443' },
+  { name: 'Vaultwarden', desc: 'Password vault', port: ':8452' },
+  { name: 'Gitea', desc: 'Self-hosted git + CI', port: ':8443' },
+  { name: 'Uptime Kuma', desc: 'Service monitoring', port: ':8444' },
+  { name: 'Beszel', desc: 'Metrics (replaced netdata)', port: ':8445' },
+  { name: 'Portfolio (Astro)', desc: 'This site', port: ':8446' },
+  { name: 'Pi-hole', desc: 'DNS ad-blocking', port: ':8448' },
+  { name: 'Web terminal', desc: 'ttyd on the Pi', port: ':8451' },
+  { name: 'Filebrowser', desc: 'Read-only NAS browser', port: ':8450' },
+  { name: 'Syncthing', desc: 'Multi-device sync', port: ':8453' },
+  { name: 'Samba', desc: 'File share (home LAN)', port: ':445' },
+  { name: 'TinyBot', desc: 'Telegram ops assistant', port: 'bot' },
 ];
 ---
 
 <Base title="Homelab Case Study">
-  <p class="mono-chip inline-block mb-5" style="font-size:0.95rem;padding:0.35rem 0.9rem">case-study/homelab &middot; ~4 weeks &middot; 100+ commits &middot; 1 raspberry pi</p>
+  <p class="mono-chip inline-block mb-5" style="font-size:0.95rem;padding:0.35rem 0.9rem">case-study/homelab &middot; Jun&ndash;Dec 2026 &middot; 100+ commits &middot; 1 raspberry pi</p>
   <h1 class="font-display text-4xl md:text-5xl font-bold mb-6 text-text leading-tight">
     I built a datacenter on a <span class="grad-text">spare $50 board</span>.<br />Then I deleted most of it.
   </h1>
@@ -25,14 +28,14 @@ const services = [
     realising I'd made it too complex, and learning that the senior move is subtraction.
   </p>
   <p class="font-mono-accent text-sm text-text-muted mb-16">
-    <span class="text-accent">//</span> 109 commits over ~4 weeks, June&ndash;July 2026 &mdash; all public on GitHub.
+    <span class="text-accent">//</span> 109 commits over ~4 weeks (Jun&ndash;Jul 2026), plus a Dec 2026 hardening pass &mdash; all public on GitHub.
   </p>
 
   <!-- Stat band -->
   <div class="flex flex-wrap gap-6 mb-20 reveal">
     <div class="border border-surface-light rounded-2xl px-6 py-4 bg-surface-light/20">
-      <div class="font-display text-4xl font-bold grad-text">30&rarr;9</div>
-      <div class="mono-chip inline-block mt-2" style="font-size:0.82rem">containers: peak vs. live</div>
+      <div class="font-display text-4xl font-bold grad-text">30&rarr;17</div>
+      <div class="mono-chip inline-block mt-2" style="font-size:0.82rem">containers: peak vs. live (Dec 2026)</div>
     </div>
     <div class="border border-surface-light rounded-2xl px-6 py-4 bg-surface-light/20">
       <div class="font-display text-4xl font-bold grad-text">2&rarr;1</div>
@@ -40,7 +43,7 @@ const services = [
     </div>
     <div class="border border-surface-light rounded-2xl px-6 py-4 bg-surface-light/20">
       <div class="font-display text-4xl font-bold grad-text">6&rarr;1</div>
-      <div class="mono-chip inline-block mt-2" style="font-size:0.82rem">metrics stack &rarr; netdata</div>
+      <div class="mono-chip inline-block mt-2" style="font-size:0.82rem">metrics stack &rarr; Beszel</div>
     </div>
   </div>
 
@@ -104,10 +107,15 @@ const services = [
       <p class="mono-chip inline-block mb-3" style="font-size:0.85rem">04 — the maturity move</p>
       <h2 class="font-display text-2xl font-bold mb-3">I kept only what I actually use.</h2>
       <p class="text-text-muted leading-relaxed mb-3">
-        I migrated and retired everything that wasn't earning its place, and self-hosted the last piece I
-        didn't control &mdash; the mesh coordinator itself &mdash; so nothing external could lock me out.
-        What's left is nine services on one Pi: easy to manage, low overhead, and genuinely aligned with
-        how I work day to day.
+        I migrated and retired everything that wasn't earning its place, then moved the mesh to Tailscale
+        and kept the old Headscale coordinator only as a legacy container. What's left is 17 containers on
+        one Pi: easy to manage, low overhead, and genuinely aligned with how I work day to day.
+      </p>
+      <p class="text-text-muted leading-relaxed mb-3">
+        In December I did a second, quieter pass: enabled the hardware watchdog and Cockpit, ran a real
+        restic restore drill (checksum matched), capped the off-site backup to the free tier, rebuilt the
+        Telegram bot after a bad <code class="font-mono-accent text-accent">rm -rf</code>, and put its code
+        inside both backups so the same mistake can't lose it again.
       </p>
       <p class="text-text-muted leading-relaxed">
         I didn't <code class="font-mono-accent text-accent">rm -rf</code> the rest &mdash; everything
@@ -132,18 +140,20 @@ const services = [
       <div class="p-5 leading-relaxed">
         <p><span class="text-accent" style="font-size:1.3rem;font-weight:700">$</span> uptime-kuma --summary</p>
         <p class="text-text-muted mb-3">
-          10 / 10 monitors <span style="color:#22c55e">UP</span> &nbsp;&middot;&nbsp; 98&ndash;100% uptime across the board
+          monitors <span style="color:#22c55e">UP</span> &nbsp;&middot;&nbsp; 98&ndash;100% uptime across the board
         </p>
-        <p><span class="text-accent" style="font-size:1.3rem;font-weight:700">$</span> netdata --collected</p>
-        <p class="text-text-muted mb-3">5,095 metrics live &nbsp;&middot;&nbsp; 1 node &nbsp;&middot;&nbsp; 14d high-res retention</p>
+        <p><span class="text-accent" style="font-size:1.3rem;font-weight:700">$</span> beszel --collected</p>
+        <p class="text-text-muted mb-3">1 host live &nbsp;&middot;&nbsp; CPU / RAM / disk / network &nbsp;&middot;&nbsp; no cloud dependency</p>
         <p><span class="text-accent" style="font-size:1.3rem;font-weight:700">$</span> uname -a &amp;&amp; nproc &amp;&amp; free -h</p>
         <p class="text-text-muted">
-          Debian aarch64 (kernel 6.18) &nbsp;&middot;&nbsp; 4 cores @ 1.50GHz &nbsp;&middot;&nbsp; 3.71GB RAM &nbsp;&middot;&nbsp; 2TB SSD
+          Debian aarch64 (kernel 6.18.33) &nbsp;&middot;&nbsp; 4 cores @ 1.50GHz &nbsp;&middot;&nbsp; 3.7Gi RAM &nbsp;&middot;&nbsp; 2TB SSD
         </p>
+        <p><span class="text-accent" style="font-size:1.3rem;font-weight:700">$</span> restic snapshots --last</p>
+        <p class="text-text-muted">nightly NAS + capped B2 off-site &nbsp;&middot;&nbsp; 156 MB &nbsp;&middot;&nbsp; 7 daily / 4 weekly / 6 monthly</p>
       </div>
     </div>
     <p class="text-xs text-text-muted mt-3">
-      Every service self-hosted on one Raspberry Pi 4B, monitored by itself, reachable only over an encrypted mesh.
+      Every service self-hosted on one Raspberry Pi 4B, monitored by itself, reachable only over Tailscale &mdash; no public ports, no port-forwarding.
     </p>
   </section>
 
@@ -151,32 +161,34 @@ const services = [
   <section class="mb-20 reveal">
     <h2 class="font-display text-3xl font-bold mb-2">The <span class="grad-text">mesh</span></h2>
     <p class="text-text-muted mb-6">
-      The Pi is the hub. Every device connects to it over a self-hosted, WireGuard-encrypted mesh
-      (Headscale) &mdash; no third-party coordinator, reachable from anywhere, private by default.
+      The Pi is the hub. Every device connects to it over a WireGuard-encrypted Tailscale mesh
+      &mdash; reachable from anywhere, private by default. The old self-hosted Headscale coordinator is
+      still running as a legacy container, but it is no longer the mesh in use.
     </p>
     <div class="terminal text-base">
       <div class="terminal-bar">
         <span class="terminal-dot" style="background:#ff5f56"></span>
         <span class="terminal-dot" style="background:#ffbd2e"></span>
         <span class="terminal-dot" style="background:#27c93f"></span>
-        <span class="ml-2 text-xs text-text-muted">headscale nodes list</span>
+        <span class="ml-2 text-xs text-text-muted">tailscale status --self</span>
       </div>
       <div class="p-5 leading-relaxed font-mono-accent">
-        <p class="text-text-muted mb-3"><span class="text-accent" style="font-size:1.3rem;font-weight:700">&#9679;</span> autobot &nbsp;&mdash;&nbsp; <span class="text-accent">100.64.0.1</span> &nbsp;&mdash;&nbsp; Raspberry Pi 4B &nbsp;<span style="color:#22c55e">[hub, always-on]</span></p>
-        <p class="text-text-muted mb-1 pl-4">&#9492;&#9472; mr-stranger &nbsp;&mdash;&nbsp; <span class="text-accent">100.64.0.2</span> &nbsp;&mdash;&nbsp; Windows desktop</p>
-        <p class="text-text-muted mb-1 pl-4">&#9492;&#9472; anonymousbrat &nbsp;&mdash;&nbsp; <span class="text-accent">100.64.0.3</span> &nbsp;&mdash;&nbsp; MacBook</p>
-        <p class="text-text-muted pl-4">&#9492;&#9472; phone &nbsp;&mdash;&nbsp; <span class="text-text-muted">joining</span></p>
+        <p class="text-text-muted mb-3"><span class="text-accent" style="font-size:1.3rem;font-weight:700">&#9679;</span> autobot-1 &nbsp;&mdash;&nbsp; <span class="text-accent">100.84.60.109</span> &nbsp;&mdash;&nbsp; Raspberry Pi 4B &nbsp;<span style="color:#22c55e">[hub, always-on]</span></p>
+        <p class="text-text-muted mb-1 pl-4">&#9492;&#9472; laptop &nbsp;&mdash;&nbsp; <span class="text-accent">100.105.70.105</span> &nbsp;&mdash;&nbsp; daily driver [active, direct]</p>
+        <p class="text-text-muted mb-1 pl-4">&#9492;&#9472; MacBook / phone &nbsp;&mdash;&nbsp; <span class="text-accent">same tailnet</span> &nbsp;&mdash;&nbsp; on demand</p>
+        <p class="text-text-muted pl-4">&#9492;&#9472; headscale &nbsp;&mdash;&nbsp; <span class="text-text-muted">legacy container, retired from use</span></p>
       </div>
     </div>
     <p class="text-xs text-text-muted mt-3">
-      Same encrypted network whether I'm at home or on mobile data &mdash; the Pi's services are reachable everywhere, exposed nowhere.
+      Same encrypted network whether I'm at home or on mobile data &mdash; one hostname, one port per
+      service, exposed nowhere. Caddy and Tailscale Serve terminate TLS inside the tailnet.
     </p>
   </section>
 
   <!-- Live services -->
   <section class="mb-20 reveal">
     <h2 class="font-display text-3xl font-bold mb-2">What's <span class="grad-text">actually</span> running</h2>
-    <p class="text-text-muted mb-6">Nine services. Each at its own address, over an encrypted mesh &mdash; no reverse proxy, no single point of failure.</p>
+    <p class="text-text-muted mb-6">One hostname, one port per service, over Tailscale. Caddy + Tailscale Serve handle TLS &mdash; no public DNS and no port-forwarding.</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {services.map((svc) => (
         <div class="card-lift border border-surface-light rounded-2xl p-5 bg-surface-light/20">
@@ -196,9 +208,10 @@ const services = [
       <h2 class="font-display text-2xl font-bold mb-3">What this actually says about how I work</h2>
       <p class="text-text-muted leading-relaxed mb-5">
         Operating under a hard constraint. Evaluating real trade-offs instead of reaching for the
-        buzzword. Catching a security issue in my <em>own</em> work &mdash; a live API key leaked in
-        client-side JavaScript &mdash; and fixing it the same day. And being willing to reverse a
-        decision out loud instead of quietly walking it back. That's the engineer I am.
+        buzzword. Catching security issues in my <em>own</em> work &mdash; a live API key in client-side
+        JavaScript, then a secret-value relay in my Telegram bot &mdash; and fixing both without posting
+        the values. And being willing to reverse a decision out loud instead of quietly walking it back.
+        That's the engineer I am.
       </p>
       <a href="https://github.com/iamvanshkhanna/pi-utility-server" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-cta text-white font-semibold hover:bg-cta-hover transition-colors">
         Read the real commit history &rarr;
