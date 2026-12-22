@@ -15,7 +15,7 @@ services:
   honeygain:
     image: honeygain/honeygain
     container_name: honeygain
-    restart: "no"
+    restart: unless-stopped
     command: -tou-accept -email ${HG_EMAIL} -pass ${HG_PASSWORD} -device autobot-pi
     logging:
       driver: "json-file"
