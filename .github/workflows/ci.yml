@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build dummy env file
         run: |
-          grep -v '^\s*#' pi/.env.example | grep -v '^\s*$' | \
+          grep -v '^\s*#' .env.example | grep -v '^\s*$' | \
             sed -E 's/=(\s*)$/=ci-dummy/' > /tmp/ci.env
       - name: Validate compose files
         run: |
