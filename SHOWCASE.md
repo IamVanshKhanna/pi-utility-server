@@ -119,10 +119,14 @@ Full write-up: [`docs/REVIEW-AND-RATING-2026-12-30.md`](docs/REVIEW-AND-RATING-2
 Anyone can clone this branch and adapt it — **no secrets are included**.
 
 ```bash
-git clone --branch showcase/project-copy https://github.com/IamVanshKhanna/pi-utility-server.git
+git clone https://github.com/IamVanshKhanna/pi-utility-server.git
 cd pi-utility-server
-cp .env.example /home/vansh/.secrets/pi-utility-server.env   # choose your own path
-# Fill in real values locally (never commit the .env file)
+pi/scripts/bootstrap.sh --check          # see which keys are missing
+pi/scripts/bootstrap.sh                  # generates 8 local secrets into .env (0600), no values printed
+# Fill in remaining external credentials locally (never commit .env):
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ADMIN_CHAT_IDS, GITEA_PUSH_TOKEN,
+#   B2_ACCOUNT_ID/KEY/BUCKET (if B2_ENABLED=true), HG_EMAIL/HG_PASSWORD (if Honeygain used)
+# Or: pi/scripts/bootstrap.sh --prompt-external   (silent input, values never echoed)
 ```
 
 Prerequisites: Debian/Ubuntu arm64 or amd64 host, Docker Engine + Compose plugin, Tailscale account (or adapt the `tailscale serve` commands to your own reverse proxy), 2 TB-class storage recommended for backups/NAS.

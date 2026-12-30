@@ -70,10 +70,12 @@ pi-utility-server/
 ## Quick start (adapt before deploying)
 
 ```bash
-git clone --branch showcase/project-copy https://github.com/IamVanshKhanna/pi-utility-server.git
+git clone https://github.com/IamVanshKhanna/pi-utility-server.git
 cd pi-utility-server
-cp .env.example /home/vansh/.secrets/pi-utility-server.env
-# Edit the env file locally with your own values — never commit it.
+pi/scripts/bootstrap.sh --check          # preview what needs setting
+pi/scripts/bootstrap.sh                  # generates local secrets (mode 0600), never prints values
+# Set the remaining external credentials in .env (Telegram, Gitea PAT, B2, Honeygain) — never commit it.
+# Optional: pi/scripts/bootstrap.sh --prompt-external for silent input.
 ```
 
 See [`SHOWCASE.md`](SHOWCASE.md#copy--adapt-this-project) for prerequisites, compose startup order, Tailscale Serve routes, and the known host-specific values to change first.
@@ -99,7 +101,7 @@ PI_ENV_FILE=/home/vansh/.secrets/pi-utility-server.env \
   pi/scripts/backup-restore-test.sh evidence/verification-$(date +%F).md
 ```
 
-GitHub Actions CI (`.github/workflows/ci.yml`) runs ShellCheck on all shell scripts and validates all 11 compose files with a dummy env from `pi/.env.example`.
+GitHub Actions CI (`.github/workflows/ci.yml`) runs ShellCheck on all shell scripts and validates all 11 compose files with a dummy env from `.env.example`.
 
 ## Review, rating & roadmap
 
