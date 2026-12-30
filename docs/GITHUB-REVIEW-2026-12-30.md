@@ -19,7 +19,7 @@ Reviewed live: `https://github.com/IamVanshKhanna/pi-utility-server` (public, MI
 | Ref / item | State | Recommendation |
 |---|---|---|
 | `main` | `d6a0c806`, 1 commit behind local/Gitea `10954e05` | Push `10954e05` with PAT (requires owner action) |
-| PR #1 `feature/verification-evidence-ci` | Open, "Do not merge without review", 56 files from diverged history | **Do not merge wholesale** — it would revert the showcase README, `.gitignore`, compose fixes and add a 7,090-line old `package-lock.json`. Its 3 valuable additions (`.github/workflows/ci.yml`, `pi/scripts/status-report.sh`, `pi/scripts/backup-restore-test.sh`) were selectively merged into `main` in commit `<pending>`. Close PR #1 as superseded. |
+| PR #1 `feature/verification-evidence-ci` | Open, "Do not merge without review", 56 files from diverged history | **Do not merge wholesale** — it would revert the showcase README, `.gitignore`, compose fixes and add a 7,090-line old `package-lock.json`. Its 3 valuable additions (`.github/workflows/ci.yml`, `pi/scripts/status-report.sh`, `pi/scripts/backup-restore-test.sh`) were selectively merged into `main` in commit `a0ece24d`. Close PR #1 as superseded. |
 | `backup-pre-reconcile-20261230` | Preserves old GitHub head `cc4b5f95` | Keep until comfortable, then delete (it's a public backup of superseded history; full local bundle exists off-GitHub in `~/autobot-backups/autobot-pre-github-20261230-020133/`) |
 | `feature/verification-evidence-ci` branch | Same as PR #1 | Delete after closing PR #1 |
 | GitHub Actions CI | Added from PR #1 (ShellCheck + `docker compose config` on all 11 stacks) | Now active on `main` once pushed; verified locally: **11/11 compose files pass** with dummy env |
