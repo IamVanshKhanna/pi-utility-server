@@ -1,367 +1,325 @@
-import os
-import sys
-import logging
-import asyncio
-import subprocess
-import urllib.request
-import urllib.parse
-import re
+#!/usr/bin/env python3
+"""TinyBot v2.3 - framed, formatted, read-only Pi assistant. stdlib only, owner-only."""
+import json, os, subprocess, urllib.request, urllib.parse, time, re, datetime, uuid, mimetypes, glob, html, traceback
 
-from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
+ERROR_LOG = os.path.expanduser("~/raspi-devops-homelab/tinybot/tinybot-error.log")
 
-logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    level=logging.INFO,
-)
-logger = logging.getLogger(__name__)
-
-TINYBOT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENV_PATH = os.path.join(TINYBOT_ROOT, ".env")
-
-
-def load_env(path):
-    data = {}
-    if not os.path.exists(path):
-        return data
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            if "=" in line:
-                key, val = line.split("=", 1)
-                data[key.strip()] = val.strip().strip('"').strip("'")
-    return data
-
-
-_env = load_env(ENV_PATH)
-BOT_TOKEN = _env.get("TELEGRAM_BOT_TOKEN") or os.environ.get("TELEGRAM_BOT_TOKEN")
-ADMIN_CHAT_IDS = set()
-raw_ids = _env.get("ADMIN_CHAT_IDS") or os.environ.get("ADMIN_CHAT_IDS", "")
-for cid in raw_ids.split(","):
-    cid = cid.strip()
-    if cid:
-        ADMIN_CHAT_IDS.add(int(cid))
-
-
-def admin_only(func):
-    async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not ADMIN_CHAT_IDS:
-            await update.message.reply_text("Bot misconfigured: no ADMIN_CHAT_IDS set.")
-            return
-        if update.message.chat_id not in ADMIN_CHAT_IDS:
-            logger.warning(f"Unauthorized access from chat_id={update.message.chat_id}")
-            await update.message.reply_text("Unauthorized.")
-            return
-        return await func(update, context)
-    wrapper.__name__ = func.__name__
-    return wrapper
-
-
-def search_web(query, max_results=4):
+def log_error(where, exc):
     try:
-        data = urllib.parse.urlencode({"q": query}).encode()
-        req = urllib.request.Request(
-            "https://lite.duckduckgo.com/lite/",
-            data=data,
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"},
-        )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            html = resp.read().decode("utf-8", errors="replace")
-
-        links = re.findall(r"<a\s+([^>]+)>(.*?)</a>", html, re.DOTALL)
-        snippets = re.findall(r"class='result-snippet'>(.*?)</td>", html, re.DOTALL)
-
-        results = []
-        si = 0
-        for attrs, txt in links:
-            if "result-link" in attrs:
-                href_m = re.search(r'href="([^"]*)"', attrs)
-                href = href_m.group(1) if href_m else ""
-                title = re.sub(r"<[^>]+>", "", txt).strip()
-                body = re.sub(r"<[^>]+>", "", snippets[si]).strip() if si < len(snippets) else ""
-                si += 1
-                results.append(f"\u2022 {title}\n  {body}\n  {href}")
-
-        if not results:
-            return "No results found."
-        return "\n\n".join(results[:max_results])
-    except Exception as e:
-        logger.warning(f"Search failed: {e}")
-        return None
-
-
-@admin_only
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "Hey! I'm TinyBot on a Raspberry Pi 4B.\n"
-        "Commands: /health, /fan, /search, /chatid, /help"
-    )
-
-
-@admin_only
-async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "/help          - This message\n"
-        "/health        - Pi CPU, RAM, temp, disk\n"
-        "/fan           - Show fan status\n"
-        "/fan 0-100     - Set fan speed (0=off)\n"
-        "/fan auto      - Auto (PWM DeskPi service)\n"
-        "/docker        - List active containers\n"
-        "/docker close  - Stop a container\n"
-        "/docker restart- Restart a container\n"
-        "/search        - Web search (DuckDuckGo)\n"
-        "/chatid        - Your Telegram chat ID\n"
-        "/start         - Greeting"
-    )
-
-
-@admin_only
-async def fan_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    args = " ".join(context.args).strip()
-
-    FAN_STATE = "/tmp/fan_speed_val"
-
-    if args == "auto":
-        subprocess.run(["sudo", "systemctl", "start", "deskpi.service"], capture_output=True, timeout=15)
-        try:
-            os.remove(FAN_STATE)
-        except Exception:
-            pass
-        await update.message.reply_text("Fan set to PWM auto (DeskPi service)")
-        return
-
-    if args in ("100", "75", "50", "25", "0"):
-        speed = args
-        speeds = {"100": "pwm_100", "75": "pwm_075", "50": "pwm_050", "25": "pwm_025", "0": "pwm_000"}
-        subprocess.run(["sudo", "systemctl", "stop", "deskpi.service"], capture_output=True, timeout=15)
-        subprocess.run(["sudo", "tee", "/dev/ttyUSB0"], input=(speeds[speed] + "\n").encode(), capture_output=True, timeout=10)
-        with open(FAN_STATE, "w") as f:
-            f.write(speed)
-        await update.message.reply_text(f"Fan set to {speed}%")
-        return
-    elif args:
-        await update.message.reply_text("Usage: /fan [0|25|50|75|100|auto]\n  No arg = show status")
-        return
-
-    temp = "N/A"
-    try:
-        with open("/sys/class/thermal/thermal_zone0/temp") as f:
-            val = int(f.read().strip())
-            temp = f"{val / 1000:.1f}C"
+        with open(ERROR_LOG, "a") as f:
+            f.write(datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + " " + where + " "
+                    + type(exc).__name__ + ": " + str(exc)[:200] + "\n")
     except Exception:
         pass
-    gpio_result = subprocess.run(["pinctrl", "12"], capture_output=True, text=True, timeout=10)
-    raw = gpio_result.stdout.strip()
-    if "hi" in raw:
-        gpio = "HIGH"
-    elif "lo" in raw:
-        gpio = "LOW"
-    else:
-        gpio = raw or "N/A"
-    deskpi_result = subprocess.run(["systemctl", "is-active", "deskpi.service"], capture_output=True, text=True, timeout=10)
-    deskpi = deskpi_result.stdout.strip()
-    with open("/proc/loadavg") as f:
-        load = f.read().split()[:3]
-    if deskpi == "active":
-        fan_status = "AUTO (DeskPi PWM)"
-    else:
-        try:
-            with open(FAN_STATE) as f:
-                manual = f.read().strip()
-            fan_status = f"MANUAL {manual}%"
-        except Exception:
-            fan_status = "MANUAL (unknown %)"
-    await update.message.reply_text(
-        f"Fan Status:\n"
-        f"Temp:      {temp}\n"
-        f"GPIO12:    {gpio}\n"
-        f"Fan:       {fan_status}\n"
-        f"Load 1m:   {load[0]}\n"
-        f"Load 5m:   {load[1]}\n"
-        f"Load 15m:  {load[2]}"
-    )
 
+def load_env():
+    env = {}
+    p = os.path.expanduser("~/.secrets/pi-utility-server.env")
+    for line in open(p):
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line: continue
+        k, _, v = line.partition("=")
+        env[k] = v.strip().strip('"').strip("'")
+    return env
 
-@admin_only
-async def health_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    import psutil
-    cpu = psutil.cpu_percent(interval=1)
-    mem = psutil.virtual_memory()
-    disk = psutil.disk_usage("/")
+ENV = load_env()
+TOKEN = ENV.get("TELEGRAM_BOT_TOKEN", "")
+ALLOWED = {x.strip() for x in ENV.get("ADMIN_CHAT_IDS", "").split(",") if x.strip()} or {ENV.get("TELEGRAM_CHAT_ID", "")}
+API = "https://api.telegram.org/bot" + TOKEN
+TSNAME = "autobot-1.taila24d04.ts.net"
+TS = "https://" + TSNAME
+STATE = {"chats": 0, "msgs": 0}
+FILES = os.path.expanduser("~/raspi-devops-homelab/tinybot/files")
+PRESETS = {"auto": "7", "25": "1", "50": "2", "75": "3", "100": "4", "off": "5"}
+ACCESS = {
+    "portal-caddy": "TS :443   dashboard",
+    "portal-homepage": "TS :443   dashboard",
+    "gitea": "TS :8443  git",
+    "uptime-kuma": "TS :8444  uptime",
+    "beszel": "TS :8445  metrics",
+    "portfolio": "TS :8446  site v2",
+    "vansh-portfolio": "TS :8447  writing",
+    "pihole": "TS :8448  DNS",
+    "headscale": "TS :8449  legacy",
+    "portal-filebrowser": "TS :8450  files",
+    "vaultwarden": "TS :8452  vault",
+    "syncthing": "TS :8453  sync",
+    "honeygain": "no UI (running)",
+    "samba": "LAN smb://autobot-1",
+    "unbound": "internal DNS",
+    "portal-socket-proxy": "internal",
+    "beszel-agent": "internal",
+}
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+def api(method, **params):
+    data = urllib.parse.urlencode(params).encode()
+    with urllib.request.urlopen(urllib.request.Request(API + "/" + method, data=data), timeout=35) as r:
+        return json.load(r)
+
+def send(chat, text, parse_mode="HTML"):
+    p = {"chat_id": chat, "text": text[:4000]}
+    if parse_mode: p["parse_mode"] = parse_mode
+    return api("sendMessage", **p)
+
+def send_file(chat, path, caption=""):
+    boundary = uuid.uuid4().hex
+    fn = os.path.basename(path)
+    with open(path, "rb") as f: data = f.read()
+    parts = []
+    for k, v in [("chat_id", chat), ("caption", caption[:1000]), ("parse_mode", "HTML")]:
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    mime = mimetypes.guess_type(fn)[0] or "application/octet-stream"
+    parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="document"; filename="{fn}"\r\n'
+                  f'Content-Type: {mime}\r\n\r\n').encode() + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    req = urllib.request.Request(API + "/sendDocument", data=b"".join(parts),
+        headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.load(r)
+
+def run(cmd, t=25):
     try:
-        with open("/sys/class/thermal/thermal_zone0/temp") as f:
-            temp = int(f.read().strip()) / 1000
-    except Exception:
-        temp = None
+        o = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=t)
+        return (o.stdout + o.stderr).strip()
+    except Exception as e:
+        return "error: " + str(e)
 
-    uptime_result = subprocess.run(["uptime", "-p"], capture_output=True, text=True, timeout=10)
-    uptime_str = uptime_result.stdout.strip() or "N/A"
+def kv(pairs):
+    """[(label, value), ...] -> bold-label HTML lines."""
+    return "\n".join("<b>" + esc(label) + ":</b> " + str(val) for label, val in pairs)
 
-    msg = (
-        f"CPU: {cpu}%\n"
-        f"RAM: {mem.percent}% ({mem.used // 1024 // 1024}MB / {mem.total // 1024 // 1024}MB)\n"
-        f"Disk: {disk.percent}% ({disk.free // 1024 // 1024 // 1024}GB free)\n"
-    )
-    if temp is not None:
-        msg += f"Temp: {temp:.1f}C\n"
-    msg += f"Uptime: {uptime_str}"
-    await update.message.reply_text(msg.strip())
+def backup_info():
+    logs = []
+    for d in ("/mnt/nas/backup/logs", "/mnt/nas/02. shared/01. PI Files/01. pi-utility-server/backup/logs"):
+        if os.path.isdir(d):
+            logs += [os.path.join(d, x) for x in os.listdir(d)]
+    logs = [x for x in logs if os.path.isfile(x)]
+    last = "unknown"
+    if logs:
+        newest = max(logs, key=os.path.getmtime)
+        age = int((time.time() - os.path.getmtime(newest)) / 3600)
+        last = "within last " + str(age) + "h"
+    times = []
+    for line in run("crontab -l 2>/dev/null").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"): continue
+        if not re.search(r"backup|offsite", line, re.I): continue
+        f = line.split(None, 5)
+        if len(f) >= 2 and re.fullmatch(r"[\d*,/]+", f[0]) and re.fullmatch(r"[\d*,/]+", f[1]):
+            times.append(f[1].zfill(2) + ":" + f[0].zfill(2))
+    cron = run("systemctl is-active cron 2>/dev/null") or "unknown"
+    return last, (", ".join(sorted(set(times))) or "cron"), cron
 
+def access_note():
+    """Bold labels only; the text after each label stays plain."""
+    return ("<b>Phone / laptop:</b> install Tailscale, then open the URL above.\n"
+            "<b>Home LAN fallback:</b> dashboard is NOT on the LAN — use Tailscale. "
+            "The LAN IP is only for SSH and Samba.")
 
-@admin_only
-async def search_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = " ".join(context.args)
-    if not query:
-        await update.message.reply_text("Usage: /search <query>")
-        return
+def stopped_info():
+    """Numbered stopped containers: when, exit code and why — no italics."""
+    out = run("docker ps -a --filter status=exited --format "
+              "'{{.Names}}\t{{.Status}}' | sort")
+    rows = []
+    for i, line in enumerate(out.splitlines(), 1):
+        parts = line.split("\t")
+        if not parts or not parts[0]: continue
+        name = parts[0]
+        status = parts[1] if len(parts) > 1 else "unknown"
+        detail = run("docker inspect --format "
+                     "'{{.State.ExitCode}}|{{.State.Error}}|{{.State.OOMKilled}}|{{.State.FinishedAt}}' " + name)
+        f = detail.split("|")
+        code = f[0] if f and f[0] else "?"
+        err = f[1] if len(f) > 1 else ""
+        oom = f[2] if len(f) > 2 else ""
+        fin = f[3] if len(f) > 3 else ""
+        when = "unknown"
+        if fin and fin[:4].isdigit():
+            try: when = datetime.datetime.fromisoformat(fin).strftime("%Y-%m-%d %H:%M")
+            except Exception: when = fin[:16]
+        why = "out of memory" if oom == "true" else (err or ("clean exit (0)" if code == "0" else "exited with code " + code))
+        rows.append(str(i) + ". <b>" + esc(name) + "</b> | when: " + when + " | why: " + esc(why))
+    if not rows: return "<b>Stopped containers:</b> none"
+    return "<b>Stopped containers (" + str(len(rows)) + ")</b>\n" + "\n".join(rows)
 
-    await update.message.reply_text("Searching the web...")
-    loop = asyncio.get_event_loop()
-    search_results = await loop.run_in_executor(None, search_web, query)
+def cmd_health():
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S %Z").strip()
+    temp = run("vcgencmd measure_temp 2>/dev/null | sed \"s/temp=//;s/'//g;s/C//i\"") or "n/a"
+    thr = run("vcgencmd get_throttled 2>/dev/null | sed 's/throttled=//'") or "n/a"
+    thr_h = "clean" if thr == "0x0" else thr
+    load = run("uptime | sed 's/.*load average: //'")
+    mem = run("free -m | awk 'NR==2{printf \"%d/%d MB (%d%%)\", $3, $2, int($3*100/$2)}'")
+    root = run("df -h / | tail -1 | awk '{printf \"%s used (%s)\", $3, $5}'")
+    nas = run("df -h /mnt/nas 2>/dev/null | tail -1 | awk '{print $5}'")
+    c = run("docker ps --format '{{.Names}}' | wc -l")
+    h = run("docker ps --filter health=healthy --format '{{.Names}}' | wc -l")
+    lan = run("hostname -I | tr ' ' '\\n' | grep -m1 '^192\\.168\\.'") or "n/a"
+    last, times, cron = backup_info()
+    pre = ("┌─📊 PI HEALTH ─────────────────────\n"
+           "│  " + ts + "\n"
+           "└───────────────────────────────────")
+    return ("<pre>" + esc(pre) + "</pre>\n" +
+        kv([("Host", "<b>AutoBot</b>"), ("Uptime", esc(run("uptime -p | sed 's/^up //'"))),
+            ("CPU Temp", "<b>" + temp + "°C</b>  ·  throttle: " + thr_h),
+            ("Load 1/5/15", esc(load)),
+            ("Memory", esc(mem)), ("Root disk", esc(root)), ("NAS disk", esc(nas or "n/a")),
+            ("Containers", "<b>" + str(c) + "</b> running · " + h + " healthy")]) +
+        "\n\n<b>🌐 CONNECT — one way, home or away</b>\n" +
+        '<a href="' + TS + '/">' + TS + "/</a>\n" +
+        "<b>Phone / laptop:</b> install Tailscale, then open the URL above.\n" +
+        "<b>Home LAN fallback:</b> dashboard is NOT on LAN — use Tailscale; " + lan + " is SSH/Samba only.\n" +
+        "───────────────────────────────────\n" +
+        "💾 <b>Last backup:</b> " + last +
+        "\n⏰ <b>Next scheduled:</b> " + times + " (cron " + cron + ")" +
+        "\nGuide for any device: /guide")
 
-    if search_results is None:
-        await update.message.reply_text("Search failed. The Pi may not have internet, or DuckDuckGo is rate-limiting.")
-        return
-    if search_results == "No results found.":
-        await update.message.reply_text("No results found for that query.")
-        return
+def cmd_docker():
+    out = run("docker ps --format '{{.Names}}\t{{.Ports}}' | sort")
+    rows = []
+    for line in out.splitlines():
+        if "\t" not in line: continue
+        name, ports = line.split("\t", 1)
+        pub = sorted({m.group(1) for m in re.finditer(r":(\d+)->", ports)}, key=int)
+        ports_s = ", ".join(pub) if pub else "internal"
+        acc = ACCESS.get(name, "internal")
+        rows.append((name[:16], ports_s[:16], acc[:26]))
+    pre = ["┌─🐳 CONTAINERS ── active: " + str(len(rows)) + " " + "─" * 8,
+           "│ #  NAME               PORTS             ACCESS"]
+    for i, (n, p, a) in enumerate(rows, 1):
+        pre.append("│ " + str(i).rjust(2) + "  " + n.ljust(19) + p.ljust(18) + a)
+    pre.append("└" + "─" * 52)
+    return ("<pre>" + esc("\n".join(pre)) + "</pre>\n\n" +
+            stopped_info() + "\n\n" +
+            "<b>Connect:</b> https://" + TSNAME + " — " + access_note())
 
-    await update.message.reply_text(f'Web search results for "{query}":\n\n{search_results}')
+def cmd_fan(arg=""):
+    t = run("vcgencmd measure_temp 2>/dev/null | sed \"s/temp=//;s/'//g;s/C//i\"") or "n/a"
+    svc = run("systemctl is-active deskpi 2>/dev/null") or "unknown"
+    if arg:
+        p = arg.lower().strip()
+        if p not in PRESETS:
+            return "Unknown preset. Use: /fan auto | 25 | 50 | 75 | 100 | off"
+        out = run("echo " + PRESETS[p] + " | sudo -n /usr/bin/deskpi-config 2>&1 | tail -1", t=30)
+        return ("<pre>┌─🌡️ FAN SET ──────────────────\n"
+                "│ mode:   " + p.upper() + "\n│ temp:   " + t + "°C\n└───────────────────────────────</pre>\n" +
+                esc(out) + "\nUse /fan auto to return to automatic control")
+    return ("<pre>┌─🌡️ FAN ──────────────────────\n"
+            "│ temp:     " + t + "°C\n│ daemon:   " + svc + " (DeskPi)\n"
+            "│ control:  automatic (temp bands)\n└───────────────────────────────</pre>\n" +
+            "Control: /fan auto | 25 | 50 | 75 | 100 | off")
 
+def cmd_search(q):
+    if not q: return "Usage: /search <query>"
+    try:
+        url = "https://lite.duckduckgo.com/lite/?q=" + urllib.parse.quote(q)
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        body = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", "ignore")
+        items, seen = [], set()
+        for href, title in re.findall(r'<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', body, re.S):
+            m = re.search(r"uddg=([^&]+)", href)
+            if not m: continue
+            link = urllib.parse.unquote(m.group(1))
+            if link in seen or "duckduckgo.com/y.js" in link: continue
+            label = re.sub("<[^>]+>", "", title).strip()
+            if len(label) < 4: continue
+            seen.add(link)
+            items.append("<b>" + str(len(items)+1) + ". " + esc(html.unescape(label)) + "</b>\n" + esc(link))
+            if len(items) >= 3: break
+        if not items: return "No results found for that query."
+        return "🔎 <b>Web search</b> — " + esc(q) + "\n\n" + "\n\n".join(items)
+    except Exception as e:
+        return "Search failed: " + esc(str(e)[:120])
 
-@admin_only
-async def chatid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    cid = update.message.chat_id
-    await update.message.reply_text(f"Your chat ID: {cid}")
-
-
-async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "I'm a simple bot - no LLM running on this Pi.\n"
-        "Use /search <query> for web search, or /health for system status."
-    )
-
-
-@admin_only
-async def docker_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    args = " ".join(context.args).strip().split(None, 1)
-    action = args[0].lower() if args else "list"
-    logger.info(f"/docker called with action={action} args={args}")
-
-    if action == "close" and len(args) > 1:
-        name = args[1]
-        if not re.match(r'^[a-zA-Z0-9_-]+$', name):
-            await update.message.reply_text("Invalid container name.")
-            return
-        ps_result = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, timeout=30)
-        running = ps_result.stdout.strip().splitlines()
-        if name not in running:
-            await update.message.reply_text(f"Container '{name}' not found in running containers.")
-            return
-        result = subprocess.run(["docker", "stop", name], capture_output=True, text=True, timeout=60)
-        out = result.stdout.strip() or result.stderr.strip()
-        logger.info(f"Stop result: {out[:100]}")
-        await update.message.reply_text(f"Stopped: {name}" if len(out) < 200 else f"Stopped: {name}")
-        return
-
-    if action == "restart" and len(args) > 1:
-        name = args[1]
-        if not re.match(r'^[a-zA-Z0-9_-]+$', name):
-            await update.message.reply_text("Invalid container name.")
-            return
-        ps_result = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, timeout=30)
-        running = ps_result.stdout.strip().splitlines()
-        if name not in running:
-            await update.message.reply_text(f"Container '{name}' not found in running containers.")
-            return
-        result = subprocess.run(["docker", "restart", name], capture_output=True, text=True, timeout=60)
-        out = result.stdout.strip() or result.stderr.strip()
-        logger.info(f"Restart result: {out[:100]}")
-        await update.message.reply_text(f"Restarted: {name}" if len(out) < 200 else f"Restarted: {name}")
-        return
-
-    if action not in ("list", "close", "restart"):
-        await update.message.reply_text("Usage:\n/docker              - list all containers\n/docker close <name> - stop a container\n/docker restart <name> - restart a container")
-        return
-
-    logger.info("Listing containers")
-    ps_result = subprocess.run(
-        ["docker", "ps", "--format", "{{.Names}}|{{.Status}}|{{.Ports}}"],
-        capture_output=True, text=True, timeout=30
-    )
-    raw = ps_result.stdout
-    logger.info(f"Raw output length: {len(raw)}")
-    if not raw or raw.startswith("Cannot") or "error" in raw.lower():
-        logger.warning(f"Docker list failed: {raw[:200]}")
-        await update.message.reply_text("No containers running or Docker error.")
-        return
-
-    lines = raw.strip().split("\n")
-    out = f"Active Containers ({len(lines)})\n"
-    out += "=" * 24 + "\n"
-    for idx, l in enumerate(lines, 1):
-        parts = l.strip().split("|", 2)
-        name = parts[0] if parts else "?"
-        raw_ports = parts[2].strip() if len(parts) > 2 and parts[2].strip() else "-"
-        if raw_ports != "-":
-            seen = set()
-            short = []
-            for p in raw_ports.split(", "):
-                port = p.split("->")[0].rsplit(":", 1)[-1]
-                if port not in seen:
-                    short.append(port)
-                    seen.add(port)
-            line = f"{idx}. {name} ({', '.join(short)})" if short else f"{idx}. {name}"
+def cmd_guide(chat):
+    out = []
+    for f, cap in [(os.path.join(FILES, "Portal-Access-and-Credentials-Report-2026-12-11.pdf"),
+                    "<b>Connection guide</b> — every URL, account map, rotation steps"),
+                   (os.path.join(FILES, "System-Navigation-Map.png"),
+                    "<b>Navigation map</b> — the whole system on one page")]:
+        if os.path.exists(f):
+            r = send_file(chat, f, cap)
+            out.append(("✔ sent: " if r.get("ok") else "✖ FAILED: ") + os.path.basename(f))
         else:
-            line = f"{idx}. {name}"
-        out += "\n" + line
-    logger.info(f"Response length: {len(out)}")
-    await update.message.reply_text(out.strip())
+            out.append("✖ missing: " + os.path.basename(f))
+    return ("📘 <b>Guide delivery</b>\n" + "\n".join(out) +
+            "\n\n<b>Uniform access</b> — one way, home or away:\n" + TS + "/\n" +
+            access_note())
 
+def dispatch(chat, text):
+    STATE["msgs"] += 1
+    cmd, _, arg = text.strip().partition(" ")
+    cmd = cmd.lower()
+    if cmd == "/health": return cmd_health()
+    if cmd == "/docker": return cmd_docker()
+    if cmd == "/fan": return cmd_fan(arg.strip())
+    if cmd == "/search": return cmd_search(arg.strip())
+    if cmd == "/guide": return cmd_guide(chat)
+    if cmd == "/status":
+        return ("<pre>┌─🤖 TINYBOT STATUS ────────────\n"
+                "│ chats served:  " + str(STATE["chats"]) + "\n│ msgs handled:  " + str(STATE["msgs"]) + "\n"
+                "│ mode:          read-only + fan ctrl\n│ search:        on (DuckDuckGo)\n"
+                "│ guide:         on (sends PDFs)\n└───────────────────────────────</pre>")
+    if cmd in ("/chatid", "/myid"): return "Your chat ID: <code>" + chat + "</code>"
+    if cmd == "/clear": return "Conversation reset."
+    if cmd == "/start":
+        return ("<pre>┌─🤖 HERMES GOVERNOR ───────────\n│ online · TinyBot v2.3\n└───────────────────────────────</pre>\n" +
+                "<b>Uniform access</b> — one way, home or away:\n" + TS + "/\n" +
+                access_note() + "\n/guide sends the connection PDFs. /help lists commands.")
+    if cmd == "/help":
+        return ("<pre>┌─🤖 COMMANDS ──────────────────\n"
+                "│ /health   Pi summary + backup age\n│ /docker   containers, ports, URLs\n"
+                "│ /fan      fan status + control\n│ /search q web search (DuckDuckGo)\n"
+                "│ /guide    send connection PDFs\n│ /status   bot status\n"
+                "│ /chatid   your chat ID\n│ /clear    reset\n│ /start    greeting\n"
+                "└───────────────────────────────</pre>\n" +
+                "<b>Uniform access</b>: " + TS + "/ — home or away.\n" +
+                access_note())
+    return "Unknown command. /help lists commands."
 
-def main():
-    if not BOT_TOKEN:
-        logger.error("TELEGRAM_BOT_TOKEN not set.")
-        sys.exit(1)
-    if not ADMIN_CHAT_IDS:
-        logger.error("ADMIN_CHAT_IDS not set. Add comma-separated chat IDs to .env")
-        sys.exit(1)
+def handle(msg):
+    chat = str(msg.get("chat", {}).get("id", ""))
+    if ALLOWED and chat not in ALLOWED: return
+    STATE["chats"] += 1
+    text = (msg.get("text") or "").strip()
+    if text: send(chat, dispatch(chat, text))
 
-    import telegram
-    app = ApplicationBuilder().token(BOT_TOKEN).post_init(register_commands).connect_timeout(30).read_timeout(30).write_timeout(30).build()
-
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("help", help_command))
-    app.add_handler(CommandHandler("health", health_command))
-    app.add_handler(CommandHandler("fan", fan_command))
-    app.add_handler(CommandHandler("search", search_command))
-    app.add_handler(CommandHandler("chatid", chatid_command))
-    app.add_handler(CommandHandler("docker", docker_command))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-
-    logger.info("TinyBot starting (no LLM)...")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
-
-
-async def register_commands(app):
+def sync_commands():
     cmds = [
-        ("help", "Show commands"),
-        ("health", "Pi system status"),
-        ("fan", "Show/set fan speed (0-100)"),
-        ("docker", "List/manage containers"),
-        ("search", "Search the web"),
-        ("chatid", "Your Telegram chat ID"),
-        ("start", "Greeting"),
+        {"command": "health", "description": "📊 Pi health summary"},
+        {"command": "docker", "description": "🐳 Containers: ports + URLs"},
+        {"command": "fan", "description": "🌡️ Fan status + control"},
+        {"command": "search", "description": "🔎 Web search"},
+        {"command": "guide", "description": "📘 Send connection PDFs"},
+        {"command": "status", "description": "🤖 Bot status"},
+        {"command": "chatid", "description": "🆔 Your chat ID"},
+        {"command": "clear", "description": "↺ Reset conversation"},
+        {"command": "start", "description": "👋 Greeting"},
+        {"command": "help", "description": "❓ List commands"},
     ]
     try:
-        await app.bot.set_my_commands([telegram.BotCommand(c, d) for c, d in cmds])
-        logger.info("Registered bot commands with Telegram")
+        r = api("setMyCommands", commands=json.dumps(cmds))
+        return "command menu synced: " + str(r.get("ok"))
     except Exception as e:
-        logger.warning(f"Could not register commands: {e}")
+        return "menu sync failed: " + str(e)[:80]
 
+def main():
+    if not TOKEN: raise SystemExit("TELEGRAM_BOT_TOKEN missing")
+    print(sync_commands())
+    offset = 0
+    while True:
+        try:
+            d = api("getUpdates", offset=offset, timeout=30)
+            for u in d.get("result", []):
+                offset = u["update_id"] + 1
+                if "message" in u:
+                    try: handle(u["message"])
+                    except Exception as e: log_error("handle", e)
+        except Exception as e:
+            log_error("poll", e)
+            time.sleep(5)
 
 if __name__ == "__main__":
     main()
-
