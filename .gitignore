@@ -42,3 +42,6 @@ pi/backups/
 # Backup scratch
 *.bak
 pi/stacks/vansh-portfolio/redeploy.log
+# Local backup scratch (never commit)
+*.bak-*
+pi/stacks/portal/homepage/config/logs/

@@ -1,119 +1,85 @@
-# Architecture
+# Architecture (current — 2026-12-30)
 
-## Overview
+> Older diagrams in `pi/docs/` describe earlier iterations (Traefik, Netdata, Windows Docker stack). This document is the current source of truth for AutoBot.
+
+## Topology
 
 ```mermaid
 graph TB
-    subgraph Internet["Internet"]
-        TL[User Browser]
-        TBOT[Telegram Bot API]
+    subgraph Devices["Owner devices (Tailscale tailnet)"]
+        LAP[Laptop]
+        PHONE[Phone]
+        MAC[Mac]
     end
 
-    subgraph TS["Headscale/Tailscale Mesh (100.64.0.0/10)"]
-        direction LR
-        PI[autobot<br/>Pi 4B - 4GB<br/>100.64.0.1]
-        WIN[mr-stranger<br/>Windows - 16GB<br/>100.64.0.2]
+    subgraph Tailnet["Tailscale Serve — 12 tailnet-only HTTPS routes"]
+        ROOT["autobot-1.taila24d04.ts.net/ → Homepage"]
+        P["8443 Gitea · 8444 Kuma · 8445 Beszel"]
+        W["8446 Portfolio · 8447 Writing · 8450 FileBrowser"]
+        S["8448 Pi-hole · 8449 Headscale · 8452 Vaultwarden · 8453 Syncthing · 8451 ttyd"]
     end
 
-    subgraph PiStacks["Pi 4B (always-on)"]
-        TRAEFIK[Traefik - Reverse Proxy]
-        DNS[Pi-hole - DNS Filter]
-        VW[Vaultwarden - Passwords]
-        HA[Home Assistant - Automation]
-        ST[Syncthing - File Sync]
-        SM[Samba - File Sharing]
-        NE[node-exporter - Hardware Metrics]
-        TB[TinyBot - Telegram Bot]
-        HS[Headscale - Control Server]
-        GT[Gitea - Self-Hosted Git]
-        RN[act_runner - CI/CD (systemd)]
+    subgraph Pi["AutoBot — Raspberry Pi 4B 4GB, 2TB SSD, Debian aarch64"]
+        subgraph Docker["Docker Engine (17 containers)"]
+            CADDY["portal-caddy :8082/:8087/:8090/:8091"]
+            HOMEPAGE["portal-homepage :3000"]
+            FB["portal-filebrowser :9080"]
+            SOCK["portal-socket-proxy :2375"]
+            PIHOLE["pihole + unbound (DNS)"]
+            GITEA["gitea :8087"]
+            VW["vaultwarden :8081"]
+            BESZEL["beszel + beszel-agent"]
+            KUMA["uptime-kuma :8082"]
+            SAMBA["samba :445 (LAN)"]
+            SYNC["syncthing :22000"]
+            HS["headscale :8086 (legacy)"]
+            HG["honeygain"]
+            PORT["portfolio :8090"]
+            WRITE["vansh-portfolio :8091"]
+        end
+        TB["TinyBot v2.3 (systemd, Telegram polling)"]
+        BKP["restic local repo (/mnt/nas/backup/restic-repo) + capped B2 off-site"]
     end
 
-    subgraph NAS["/mnt/nas/ storage"]
-        SHARED[/mnt/nas/shared]
-        MEDIA[/mnt/nas/media]
-        SYNC[/mnt/nas/sync]
-        BACKUP[/mnt/nas/backup]
-    end
-
-    subgraph WinStacks["Windows Docker (16GB RAM)"]
-        GRAFANA[Grafana - Dashboards]
-        PROM[Prometheus - Metrics]
-        LOKI[Loki - Logs]
-        TEMPO[Tempo - Traces]
-        AM[Alertmanager - Alerts]
-        AUTH[Authelia - SSO]
-        INF[Infisical - Secrets]
-    end
-
-    TL -->|HTTP:80| TRAEFIK
-    TRAEFIK -->|pi stacks| VW
-    TRAEFIK -->|pi stacks| HA
-    TRAEFIK -->|path /grafana| GRAFANA
-    TRAEFIK -->|path /auth| AUTH
-    TRAEFIK -->|path /secrets| INF
-    TRAEFIK -->|path /tempo| TEMPO
-
-    TB -->|polling| TBOT
-    TB -->|systemd| PI
-
-    PI -->|samba/syncthing| NAS
-    PI -->|Promtail| LOKI
-    PI -->|OTLP| TEMPO
-
-    DNS -->|DNS:53| TL
+    LAP -->|WireGuard| ROOT
+    PHONE -->|WireGuard| ROOT
+    MAC -->|WireGuard| ROOT
+    ROOT --> HOMEPAGE
+    P --> CADDY
+    W --> CADDY
+    S --> PIHOLE
+    S --> VW
+    S --> SYNC
+    S --> HS
+    HOMEPAGE --> SOCK
+    CADDY --> GITEA
+    CADDY --> KUMA
+    CADDY --> BESZEL
+    CADDY --> PORT
+    CADDY --> WRITE
+    TB -->|owner chat only| TelegramAPI[Telegram Bot API]
+    BKP -->|nightly| NAS["/mnt/nas"]
+    BKP -->|04:15 capped| B2[Backblaze B2]
 ```
 
-## Traffic flow
+## Access boundaries
 
-1. User hits `http://100.64.0.1/<path>` over Tailscale mesh (WireGuard encrypts all traffic)
-2. Traefik routes by PathPrefix:
-   - `/grafana` -> Grafana on Windows (`100.64.0.2:3000`)
-   - `/auth` -> Authelia on Windows (`100.64.0.2:9091`)
-   - `/secrets` -> Infisical on Windows (`100.64.0.2:8083`)
-   - `/tempo` -> Tempo on Windows (`100.64.0.2:3200`)
-   - `/dashboard`, `/api` -> Traefik dashboard (basic auth)
-   - Other paths -> Pi services (Vaultwarden, Home Assistant, etc.)
-3. Cross-node traffic uses Headscale-assigned IPs (`100.64.0.x`) — no public exposure
-4. Pi Promtail sends logs to Windows Loki at `100.64.0.2:3100`
-5. Pi apps send traces to Windows Tempo at `100.64.0.2:4317` (OTLP gRPC)
-6. Windows Prometheus scrapes Pi targets at `100.64.0.1:{9100,8083,9617}`
-7. Headscale control server on Pi (`100.64.0.1:8086`) replaces Tailscale SaaS
-8. Gitea on Pi at `/git/` (Traefik-routed); act_runner as systemd user service for CI/CD
+- **Tailscale only:** all web dashboards (12 HTTPS routes on `autobot-1.taila24d04.ts.net`, `tailnet only`).
+- **LAN `192.168.68.63`:** SSH (key-only) and Samba SMB shares only — **no dashboards on the LAN**.
+- **Services bind loopback (`127.0.0.1`) or Docker networks**, with the exception of Samba (`0.0.0.0:445`), Headscale (`3478/udp`, `8086`), and six legacy compose files that still hard-bind `100.84.60.109:<port>` (see the [review](REVIEW-AND-RATING-2026-12-30.md) P0 finding).
 
-## Remote management
+## Storage layout
 
-TinyBot runs as a systemd user service with `loginctl enable-linger vansh`.
-It polls Telegram for commands (`/health`, `/fan`, `/docker`, `/search`, `/chatid`).
-Daily health summary sent at 08:00 via systemd timer (`homelab-daily-summary.timer`).
+| Path | Size (Dec 2026) | Contents |
+|---|---|---|
+| `/mnt/nas/backup/restic-repo` | 49 GiB | Local restic repo (293 snapshots, verified) |
+| `/mnt/nas/02. shared/04. Mac_Backups/Videos` | 48 GiB | Mac videos (excluded from off-site by design) |
+| `/var/lib/docker` | 2.3 GiB | Images + 18 volumes (Uptime Kuma 222 MiB largest) |
+| `/mnt/nas/01. sync/private-sync` | 32 MiB | Syncthing private sync |
+| `/mnt/nas/02. shared/01. PI Files/01. pi-utility-server` | 56 MiB | This repo + local backup scratch |
 
-## Backup strategy
+## Retired / superseded
 
-- **Config/data:** Restic local backup to `/mnt/nas/backup/restic-repo` via `pi/scripts/backup.sh` (daily 03:00, 7/4/6 retention)
-- **Legacy volumes:** One-time Docker volume backup at `/mnt/nas/backup/docker-volumes-2026-06-23`
-- **.env files:** Not backed up (restore manually from secure store)
-
-## Node responsibilities
-
-### Pi 4B (always-on, 4GB RAM)
-- Traefik (reverse proxy, HTTP entrypoint)
-- Headscale (self-hosted Tailscale control server)
-- Pi-hole (DNS filtering)
-- Vaultwarden (password manager)
-- Home Assistant (home automation)
-- Syncthing (file sync)
-- Samba (file sharing)
-- Node Exporter + cAdvisor (hardware/container metrics)
-- Promtail (log shipping -> Windows Loki)
-- Nextcloud (file sync + apps)
-- Uptime Kuma (uptime monitoring)
-- Gitea (self-hosted Git + CI/CD via act_runner systemd service)
-
-### Windows Desktop (on-demand, 16GB RAM)
-- Grafana (dashboards, queries Prometheus/Loki/Tempo via Docker DNS)
-- Prometheus (scrapes Pi targets + Windows services)
-- Alertmanager (routes alerts to Telegram)
-- Loki (log storage, ingests from Pi Promtail)
-- Tempo (trace storage, ingests from Pi OTLP)
-- Authelia + Redis (SSO authentication)
-- Infisical + Postgres + Redis (secrets management)
+- Windows-hosted observability/secrets/auth stack (Grafana, Prometheus, Loki, Tempo, Alertmanager, Authelia, Infisical) — see `ADR-009`.
+- Nextcloud + MariaDB + Redis, K3s/ArgoCD/Helmfile, Netdata, Traefik — see `ADR-008`, `ADR-009`, `ADR-010`.
+- Tailscale SaaS is the primary mesh; Headscale remains as legacy control plane.

@@ -22,7 +22,7 @@
         href: https://autobot-1.taila24d04.ts.net:8449/
         description: Legacy control plane (retire)
     - Samba Share:
-        icon: si-samba
+        icon: mdi-nas
         href: smb://autobot-1/samba
         description: NAS root share (home LAN)
 - Applications:
@@ -94,7 +94,7 @@
         server: my-docker
         container: portal-filebrowser
     - Samba:
-        icon: si-samba
+        icon: mdi-nas
         href: smb://autobot-1/samba
         description: SMB share
         server: my-docker
@@ -105,7 +105,7 @@
         href: https://web.telegram.org/
         description: Telegram bot (owner chat only)
     - Honeygain:
-        icon: mdi-cash-network
+        icon: mdi-cash-clock
         href: https://dashboard.honeygain.com/
         description: Passive bandwidth — running (no local UI)
         server: my-docker

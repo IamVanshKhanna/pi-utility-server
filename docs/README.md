@@ -1,12 +1,17 @@
-# Operational Runbooks
+# Documentation index
 
-Placeholder for operational documentation. The following runbooks are planned:
+Start with [`../SHOWCASE.md`](../SHOWCASE.md) — live screenshots, honest review/rating, and copy/adapt guide.
 
-- **Architecture** — system overview and component relationships
-- **Deployment** — stack deployment and update procedures
-- **Recovery** — disaster recovery and backup restoration
-- **Headscale** — mesh VPN management and node registration
-- **Syncthing** — file synchronization configuration and troubleshooting
-- **Migration** — homelab-ops-mesh to Pi Utility Server migration procedures
+| Document | Purpose |
+|---|---|
+| [`architecture.md`](architecture.md) | Current topology, access boundaries, storage layout (2026-12-30) |
+| [`REVIEW-AND-RATING-2026-12-30.md`](REVIEW-AND-RATING-2026-12-30.md) | Honest self-review, scorecard, P0/P1/P2 improvement plan |
+| [`images/`](images/) | Six live screenshots captured 2026-12-30 |
+| [`../pi/docs/SETUP_GUIDE.md`](../pi/docs/SETUP_GUIDE.md) | Setup notes (older iteration — cross-check with SHOWCASE.md) |
+| [`../pi/docs/ENDPOINTS.md`](../pi/docs/ENDPOINTS.md) | Service endpoints (older iteration — cross-check with architecture.md) |
+| [`../pi/docs/restore-runbook.md`](../pi/docs/restore-runbook.md) | Restic restore drill procedure |
+| [`../pi/docs/ADR-009-windows-stack-retirement.md`](../pi/docs/ADR-009-windows-stack-retirement.md) | Why the two-node / ~30-container setup was pruned |
+| [`../pi/docs/ADR-010-consolidation-hardening.md`](../pi/docs/ADR-010-consolidation-hardening.md) | Consolidation and hardening decisions |
+| [`../pi/docs/TROUBLESHOOTING.md`](../pi/docs/TROUBLESHOOTING.md) | Operational troubleshooting notes |
 
-> **Note**: All operational instructions must be validated against the live system before use. Do not follow these runbooks without verifying current state.
+> Historical docs under `pi/docs/` reflect earlier designs (Traefik, Netdata, Windows stack). Where they conflict, `SHOWCASE.md` and `architecture.md` describe the live system.
