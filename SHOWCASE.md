@@ -146,4 +146,16 @@ See [`pi/docs/SETUP_GUIDE.md`](pi/docs/SETUP_GUIDE.md), [`pi/docs/ENDPOINTS.md`]
 
 ---
 
+## How to verify (for anyone copying)
+
+```bash
+pi/scripts/status-report.sh > evidence/verification-$(date +%F).md
+PI_ENV_FILE=/home/vansh/.secrets/pi-utility-server.env \
+  pi/scripts/backup-restore-test.sh evidence/verification-$(date +%F).md
+```
+
+`status-report.sh` redacts IPs and prints no env values or secrets; `backup-restore-test.sh` restores one small file from the latest restic snapshot and byte-compares it. CI validates all 11 compose files and lints shell scripts on push/PR.
+
+---
+
 MIT License — Copyright (c) 2026 Vansh Khanna.

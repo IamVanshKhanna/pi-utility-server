@@ -89,6 +89,18 @@ See [`SHOWCASE.md`](SHOWCASE.md#copy--adapt-this-project) for prerequisites, com
 
 Retention: 7 daily, 4 weekly, 6 monthly. Restore procedure: [`pi/docs/restore-runbook.md`](pi/docs/restore-runbook.md).
 
+## How to verify
+
+On the Pi (no secrets printed; output safe to share after IP redaction):
+
+```bash
+pi/scripts/status-report.sh
+PI_ENV_FILE=/home/vansh/.secrets/pi-utility-server.env \
+  pi/scripts/backup-restore-test.sh evidence/verification-$(date +%F).md
+```
+
+GitHub Actions CI (`.github/workflows/ci.yml`) runs ShellCheck on all shell scripts and validates all 11 compose files with a dummy env from `pi/.env.example`.
+
 ## Review, rating & roadmap
 
 Overall **8.0 / 10** with category scores, findings, and P0/P1/P2 improvements in [`docs/REVIEW-AND-RATING-2026-12-30.md`](docs/REVIEW-AND-RATING-2026-12-30.md) and [`SHOWCASE.md`](SHOWCASE.md#honest-review--rating).
