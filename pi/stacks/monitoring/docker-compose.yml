@@ -20,7 +20,6 @@ services:
         max-file: "3"
     ports:
       - "127.0.0.1:8092:8090"
-      - "100.84.60.109:8092:8090"
     environment:
       - TZ=${TZ:-Australia/Melbourne}
       - USER_EMAIL=${BESZEL_EMAIL}

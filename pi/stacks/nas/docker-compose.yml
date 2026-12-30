@@ -55,7 +55,7 @@ services:
         max-file: "3"
     ports:
       - "127.0.0.1:8384:8384"
-      - "100.84.60.109:22000:22000/tcp"
+      - "0.0.0.0:22000:22000/tcp"
     volumes:
       - syncthing_data:/var/syncthing
       - "/mnt/nas/01. sync:/data/sync:rw"

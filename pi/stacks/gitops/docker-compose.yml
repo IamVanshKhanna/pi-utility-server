@@ -31,7 +31,7 @@ services:
     volumes:
       - gitea_data:/data
     ports:
-      - "100.84.60.109:8088:2222"
+      - "127.0.0.1:8088:2222"
     networks:
       - proxy
     environment:

@@ -20,7 +20,7 @@
     - Headscale API:
         icon: mdi-server-network
         href: https://autobot-1.taila24d04.ts.net:8449/
-        description: Legacy control plane (retire)
+        description: Legacy mesh control plane (kept)
     - Samba Share:
         icon: mdi-nas
         href: smb://autobot-1/samba

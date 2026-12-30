@@ -89,11 +89,11 @@ Full write-up: [`docs/REVIEW-AND-RATING-2026-12-30.md`](docs/REVIEW-AND-RATING-2
 |---|---|---|
 | Architecture & scope discipline | **9/10** | Deliberate pruning from ~30 containers to 17; clear stack separation; ADRs explain retirements |
 | Security & secret hygiene | **7/10** | No secrets in git, key-only SSH, owner-only bot, digest-pinned images; docked for exposed credentials still pending rotation and 3 old `.env.bak-*` files on host |
-| Reliability & recovery | **8/10** | Local + capped off-site restic, verified restore drill, Uptime Kuma/Beszel; docked for the Dec 29 silent outage caused by hard-binding ports to the Tailscale IP |
-| Documentation & honesty | **8/10** | After this refresh: accurate service list, routes, and access wording. Previously the README described a stale nine-service / Netdata / "no reverse proxy" snapshot |
-| Reproducibility / copyability | **7/10** | Compose stacks + `.env.example` + ADRs are copyable; docked for hardcoded `100.84.60.109` binds and Pi-specific `/mnt/nas` paths |
+| Reliability & recovery | **9/10** | Local + capped off-site restic, verified restore drill, Uptime Kuma/Beszel; Tailscale-IP startup dependency removed on 2026-12-30 |
+| Documentation & honesty | **9/10** | Accurate service list, 12 routes, honest access wording, live screenshots, GitHub review |
+| Reproducibility / copyability | **8/10** | Compose stacks + `.env.example` + ADRs + 3-job CI; docked only for Pi-specific `/mnt/nas` and `~/.secrets` paths |
 
-**Overall: 8.0 / 10** — a solid, well-documented single-board homelab with real operational scars and clear next fixes.
+**Overall: 8.4 / 10** (after the 2026-12-30 hardening pass) — a solid, well-documented single-board homelab with real operational scars and clear next fixes.
 
 ### Key findings (what this branch fixes vs. flags)
 
@@ -106,7 +106,7 @@ Full write-up: [`docs/REVIEW-AND-RATING-2026-12-30.md`](docs/REVIEW-AND-RATING-2
 
 **Flagged for the owner (not fixed here because they need decisions or secret entry)**
 - **P0 — Pending credential rotations:** Telegram bot token, Pi-hole web password, B2 application key, Gitea write token, Honeygain password; plus shred 3 old `.secrets/pi-utility-server.env.bak-*` copies. Helper installed on Pi: `~/bin/rotate-exposed-secret.sh` (values entered via `read -s`).
-- **P0 — Tailscale-IP hard-binds:** 6 compose files bind `100.84.60.109:<port>`. When the Tailscale IP briefly dropped on 2026-12-29 ~01:27, those containers exited 255 (`cannot assign requested address`) and stayed down ~14 h. Switch to `127.0.0.1:<port>` (Tailscale Serve + Caddy already route via loopback/service names).
+- **P0 ✅ Fixed — Tailscale-IP hard-binds:** 6 compose files bound `100.84.60.109:<port>`, causing a ~14 h silent outage on 2026-12-29. Replaced with loopback / `proxy`-network-only binds and `0.0.0.0:22000` for Syncthing peers; all 12 routes verified.
 - **P1 — Label honesty:** Homepage still labels Headscale API as "Legacy control plane (retire)" while the container runs; decide retire vs. relabel.
 - **P1 — Disk hygiene:** 48 GiB Mac `Videos` + 49 GiB local restic repo = 97% of used disk; Uptime Kuma DB is 222 MiB.
 - **P1 — Secret scanning in CI:** add gitleaks/trufflehog to the public repo before future pushes.
@@ -140,7 +140,7 @@ tailscale serve --bg --https=8443 / http://127.0.0.1:8087
 # ... remaining routes listed in SHOWCASE.md
 ```
 
-**Adapt before running:** replace `100.84.60.109` binds with `127.0.0.1` (see P0 above), adjust `/mnt/nas/*` paths in `pi/stacks/nas/docker-compose.yml` and `pi/scripts/backup.sh`, set `DOMAIN`, generate fresh `VAULTWARDEN_ADMIN_TOKEN` / `PIHOLE_WEBPASSWORD` / `SAMBA_PASSWORD`, and set up your own B2 bucket or disable `B2_ENABLED`.
+**Adapt before running:** adjust `/mnt/nas/*` paths in `pi/stacks/nas/docker-compose.yml` and `pi/scripts/backup.sh`, set `DOMAIN`, generate fresh `VAULTWARDEN_ADMIN_TOKEN` / `PIHOLE_WEBPASSWORD` / `SAMBA_PASSWORD`, and set up your own B2 bucket or disable `B2_ENABLED`.
 
 See [`pi/docs/SETUP_GUIDE.md`](pi/docs/SETUP_GUIDE.md), [`pi/docs/ENDPOINTS.md`](pi/docs/ENDPOINTS.md), and [`pi/docs/restore-runbook.md`](pi/docs/restore-runbook.md) for operational detail (some older notes reflect prior iterations; `SHOWCASE.md` is the current source of truth).
 

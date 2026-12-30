@@ -66,7 +66,7 @@ graph TB
 
 - **Tailscale only:** all web dashboards (12 HTTPS routes on `autobot-1.taila24d04.ts.net`, `tailnet only`).
 - **LAN `192.168.68.63`:** SSH (key-only) and Samba SMB shares only — **no dashboards on the LAN**.
-- **Services bind loopback (`127.0.0.1`) or Docker networks**, with the exception of Samba (`0.0.0.0:445`), Headscale (`3478/udp`, `8086`), and six legacy compose files that still hard-bind `100.84.60.109:<port>` (see the [review](REVIEW-AND-RATING-2026-12-30.md) P0 finding).
+- **No service depends on the Tailscale IP at container start.** Web apps bind `127.0.0.1` or run only on the internal `proxy` network (reached via `portal-caddy`); peer-facing ports use `0.0.0.0` (Samba `445`, Syncthing `22000/tcp`, Headscale `3478/udp` + `8086`). This removes the `cannot assign requested address` startup failure seen on 2026-12-29.
 
 ## Storage layout
 
